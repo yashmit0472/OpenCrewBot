@@ -42,10 +42,10 @@ export function SettingsPanel({ onClose }: { onClose: () => void }) {
             name="Nebius Token Factory"
             envVar="NEBIUS_API_KEY"
             ok={Boolean(status?.keys.nebius)}
-            what="The open-source models every bot runs on. Without it, bots use a scripted mock model."
+            what="Optional hosted models. Configure an Ollama or OpenAI-compatible endpoint to use a different provider for chat and Workforce."
             href="https://tokenfactory.nebius.com"
           />
-          <KeyRow name="Tavily" envVar="TAVILY_API_KEY" ok={Boolean(status?.keys.tavily)} what="Web search, page reading and site crawls." href="https://app.tavily.com" />
+          <KeyRow name="Tavily" envVar="TAVILY_API_KEY" ok={Boolean(status?.keys.tavily)} what="Optional web search, page reading and site crawls. Live chat can search through Exa without a key." href="https://app.tavily.com" />
           <KeyRow
             name="Browserbase"
             envVar="BROWSERBASE_API_KEY"

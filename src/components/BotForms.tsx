@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { api } from "@/lib/client/api";
 import type { Bot, BotInput } from "@/lib/shared/types";
 import { useApp } from "./OpenCrewBotApp";
-import { ModelPicker } from "./ModelPicker";
+import { ChatModelPicker } from "./ModelPicker";
 import { Button, Drawer, Field, Mascot, Segmented, Toggle, inputClass } from "./ui";
 
 export const BOT_COLORS = ["#3b82f6", "#f59e0b", "#ec4899", "#22c55e", "#8b5cf6", "#14b8a6", "#ef4444", "#eab308", "#f4f4f4"];
@@ -150,10 +150,7 @@ export function BotForm({ bot, onDone }: { bot?: Bot; onDone?: (bot: Bot) => voi
         {/* Not a <label>: the picker holds buttons and its own search field. */}
         <div>
           <span className="mb-1.5 block text-[12.5px] font-medium text-mute">Model</span>
-          <ModelPicker value={form.model} onChange={(id) => set("model", id)} />
-          <span className="mt-1.5 block text-[12px] leading-snug text-faint">
-            {state.status?.mock ? "Mock mode: replies come from a scripted model until NEBIUS_API_KEY is set." : "Open-source models on Nebius Token Factory."}
-          </span>
+          <ChatModelPicker value={form.model} provider={form.workforce?.provider} onChange={(id) => set("model", id)} />
         </div>
 
         <div>
@@ -188,6 +185,7 @@ export function BotForm({ bot, onDone }: { bot?: Bot; onDone?: (bot: Bot) => voi
             onChange={(v) => set("approval", v)}
             options={[
               { value: "ask", label: "Ask first", hint: "Browser actions wait for your OK." },
+              { value: "controlled", label: "Controlled access", hint: "Allows pre-approved workforce tools. Other actions ask first." },
               { value: "full", label: "Full access", hint: "Acts without asking." },
             ]}
           />

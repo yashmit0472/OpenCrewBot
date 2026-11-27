@@ -11,6 +11,21 @@ import { Drawer } from "./ui";
 
 const price = (n: number | null) => (n === null ? "–" : `$${Number(n.toFixed(2))}`);
 
+export function ChatModelPicker({ value, provider, onChange }: { value: string; provider?: string; onChange: (id: string) => void }) {
+  const { state } = useApp();
+  const providers = state.status?.chatProviders ?? [];
+  const active = providers.find((item) => item.id === provider) ?? providers[0];
+  if (active?.id === "nebius") return <ModelPicker value={value} onChange={onChange} />;
+  if (!active) return <p className="px-1 text-xs text-faint">Mock mode. Configure a model endpoint for live chat.</p>;
+  const model = provider === active.id && value !== "MiniMaxAI/MiniMax-M3" ? value : active.model;
+  return (
+    <div className="rounded-xl bg-raised px-3 py-2 text-sm">
+      <div>{model}</div>
+      <p className="mt-1 text-xs text-mute">{active.endpoint === "local" ? "Local endpoint" : "Hosted endpoint"} · Edit provider in Workforce → Agents</p>
+    </div>
+  );
+}
+
 /** Three starting points, picked from whatever the live catalog has. */
 const SUGGESTIONS: { tag: string; why: string; ids: string[] }[] = [
   { tag: "Fastest", why: "Quick replies for the lowest cost", ids: ["nvidia/Nemotron-3_5-Lightning", "deepseek-ai/DeepSeek-V4-Flash-0731"] },

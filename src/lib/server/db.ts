@@ -10,7 +10,7 @@ import type { Bot, ChatMessage, ConversationId, Room } from "@/lib/shared/types"
 const g = globalThis as unknown as { __opencrewbotDb?: { url: string; schema?: number; client: Promise<Client> } };
 
 /** Bump when a table is added, so a hot-reloaded server re-runs the CREATE statements. */
-const SCHEMA_VERSION = 2;
+const SCHEMA_VERSION = 3;
 
 async function open(): Promise<Client> {
   const db = createClient({ url: APP_DB_URL });
@@ -26,6 +26,8 @@ async function open(): Promise<Client> {
       )`,
       "CREATE INDEX IF NOT EXISTS messages_by_conversation ON messages (conversation_id, created_at)",
       "CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, data TEXT NOT NULL)",
+      "CREATE TABLE IF NOT EXISTS workforce_runs (id TEXT PRIMARY KEY, updated_at TEXT NOT NULL, data TEXT NOT NULL)",
+      "CREATE TABLE IF NOT EXISTS workforce_workflows (id TEXT PRIMARY KEY, updated_at TEXT NOT NULL, data TEXT NOT NULL)",
       `CREATE TABLE IF NOT EXISTS conversations (
         id TEXT PRIMARY KEY,
         generation INTEGER NOT NULL DEFAULT 0,

@@ -11,6 +11,8 @@ import { appendMemory, editMemory } from "./memory-files";
 import { publish } from "./bus";
 import { keys } from "./config";
 import { mcpServerNames } from "./connectors";
+import { chatModel } from "./workforce-models";
+import { executeAction } from "./workforce-tools";
 
 export const CODE_MODE_TOOL = "execute_typescript";
 
@@ -53,6 +55,27 @@ function webTools(): ToolsInput {
   };
 }
 
+export async function searchPublicWeb(query: string, signal?: AbortSignal) {
+  const timeout = AbortSignal.timeout(30_000);
+  const { text } = await executeAction({ tool: "web", input: query }, "live", signal ? AbortSignal.any([timeout, signal]) : timeout);
+  const results = text.split(/(?=^Title: )/m).flatMap((block) => {
+    const title = block.match(/^Title: (.+)$/m)?.[1];
+    const url = block.match(/^URL: (https?:\/\/\S+)$/m)?.[1];
+    if (!title || !url) return [];
+    const published = block.match(/^Published: (.+)$/m)?.[1];
+    const content = (block.split("Highlights:")[1] ?? "").trim().slice(0, 700);
+    return [{ title, url, published, content }];
+  }).slice(0, 4);
+  return results.length ? { results } : { results: [], error: "The public search returned no structured sources." };
+}
+
+const publicSearch = createTool({
+  id: "web_search",
+  description: "Search the current public web and return recent sources. Use a specific query with dates for time-sensitive topics.",
+  inputSchema: z.object({ query: z.string().trim().min(1).max(450) }),
+  execute: ({ query }) => searchPublicWeb(query),
+});
+
 export interface BotToolset {
   tools: ToolsInput;
   /** Extra prompt text the tools need (Code Mode's function stubs). */
@@ -70,7 +93,12 @@ export function buildTools(bot: Bot): BotToolset {
     Object.assign(tools, webTools());
     capabilities.push("Search the web (web_search), read pages (read_page) and crawl sites (crawl_site). Cite the URLs you used.");
   } else if (bot.tools.webSearch) {
-    capabilities.push("Web search is switched on for you, but no Tavily key is set yet, so you can't search right now. Say so if asked.");
+    if (chatModel(bot)) {
+      tools.web_search = publicSearch;
+      capabilities.push("Use web_search before answering current events or when asked to research. Search with the relevant dates and cite actual result URLs. If the search fails or is declined, say you could not verify current information.");
+    } else {
+      capabilities.push("Live public web search needs a configured chat model, or a Tavily key for mock tool demonstrations.");
+    }
   }
   if (bot.tools.memory) {
     Object.assign(tools, memoryTools(bot.id));
@@ -78,12 +106,12 @@ export function buildTools(bot: Bot): BotToolset {
   if (bot.tools.codeMode) {
     // The program runs in a QuickJS (WebAssembly) isolate with no filesystem or
     // network; its only reach is the tools passed here, bridged back to the host.
-    const reachable = { ...tools };
+    const reachable = bot.approval === "full" ? { ...tools } : (bot.tools.memory ? memoryTools(bot.id) : {});
     const codeMode = createCodeMode({ tools: reachable, timeout: 60_000 }, new QuickJsCodeModeTransport({ memoryLimitMb: 128 }));
     tools[CODE_MODE_TOOL] = codeMode.tool;
     instructions.push(codeMode.instructions);
     capabilities.push(
-      `Run TypeScript with ${CODE_MODE_TOOL} when a question needs several tool calls, filtering, or exact arithmetic; call the other tools from inside it with Promise.all.`,
+      `Use ${CODE_MODE_TOOL} for filtering or exact arithmetic with its listed tools. Call web_search directly for public research.`,
     );
   }
   if (bot.tools.browser && keys.browserbase()) {
@@ -96,26 +124,12 @@ export function buildTools(bot: Bot): BotToolset {
   return { tools, instructions, capabilities };
 }
 
-/** Which approval policy a tool falls under. Read and memory tools never ask;
- * acting in the browser does, unless the bot has Full access. */
-/** MCP tool names that only look things up. A heuristic over the tool's own name:
- * anything that doesn't read clearly as a lookup asks first. */
-const READ_ONLY_VERB = /^(get|list|search|read|fetch|find|view|show|describe|lookup|query)(_|$)/;
-
 export function toolCategory(toolName: string): ToolCategory | null {
-  if (["web_search", "read_page", "crawl_site", "ask_user", CODE_MODE_TOOL].includes(toolName)) return "read";
-  // Composio: looking up actions is free; running them ("multi execute", the remote workbench) asks.
-  if (toolName.startsWith("COMPOSIO_")) {
-    return /SEARCH_TOOLS|GET_TOOL_SCHEMAS|MANAGE_CONNECTIONS/.test(toolName) ? "read" : "mcp";
-  }
-  if (toolName.startsWith("mcp_")) {
-    const action = toolName.split("_").slice(2).join("_");
-    return READ_ONLY_VERB.test(action) ? "read" : "mcp";
-  }
+  if (["ask_user", CODE_MODE_TOOL].includes(toolName)) return "read";
+  if (["web_search", "read_page", "crawl_site"].includes(toolName)) return "execute";
+  if (toolName.startsWith("COMPOSIO_") || toolName.startsWith("mcp_")) return "mcp";
   if (toolName.startsWith("memory_")) return "edit";
-  if (toolName.startsWith("browser_")) {
-    return /snapshot|screenshot|scroll|wait|tabs|close|get_|read|extract|console/.test(toolName) ? "read" : "execute";
-  }
+  if (toolName.startsWith("browser_")) return "execute";
   return "other";
 }
 

@@ -5,7 +5,7 @@ import { useState, type ReactNode } from "react";
 import { api } from "@/lib/client/api";
 import type { Bot, Room } from "@/lib/shared/types";
 import { BotForm, MemoryEditor } from "./BotForms";
-import { ModelPicker } from "./ModelPicker";
+import { ChatModelPicker } from "./ModelPicker";
 import { RoomForm } from "./RoomForms";
 import { useApp, type InspectorTab } from "./OpenCrewBotApp";
 import { BotAvatar, Button, IconButton, Mascot, RoomAvatar, Tabs, Toggle } from "./ui";
@@ -180,8 +180,7 @@ function BotDetails({ bot }: { bot: Bot }) {
       </Card>
       <section>
         <h3 className="mb-1.5 px-1 text-[12.5px] font-medium text-faint">Default model</h3>
-        <ModelPicker value={bot.model} onChange={switchModel} />
-        {state.status?.mock && <p className="mt-1.5 px-1 text-[12px] text-faint">Mock mode: replies use a scripted model until NEBIUS_API_KEY is set.</p>}
+        <ChatModelPicker value={bot.model} provider={bot.workforce?.provider} onChange={switchModel} />
       </section>
       <Card title="Tools">
         {tools.length ? (

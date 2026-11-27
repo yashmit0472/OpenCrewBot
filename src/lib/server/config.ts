@@ -1,6 +1,7 @@
 import { existsSync, mkdirSync, renameSync } from "node:fs";
 import { resolve } from "node:path";
 import type { AppStatus } from "@/lib/shared/types";
+import { providerInfo } from "./workforce-models";
 
 // The data folder is chosen at runtime, so keep the bundler from tracing it.
 export const DATA_DIR = resolve(/*turbopackIgnore: true*/ process.env.OPENCREWBOT_DATA_DIR || "./data");
@@ -26,12 +27,11 @@ export const keys = {
   composio: () => Boolean(process.env.COMPOSIO_API_KEY),
 };
 
-/** Without a Nebius key, bots run on a scripted local model so the UI still works. */
-export const isMock = () => !keys.nebius();
-
 export function appStatus(): AppStatus {
+  const chatProviders = providerInfo();
   return {
-    mock: isMock(),
+    mock: chatProviders.length === 0,
+    chatProviders,
     keys: { nebius: keys.nebius(), tavily: keys.tavily(), jev: keys.jev(), browserbase: keys.browserbase(), composio: keys.composio() },
     dataDir: DATA_DIR,
   };

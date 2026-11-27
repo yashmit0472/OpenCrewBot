@@ -1,6 +1,8 @@
 // Types shared by the server and the browser. Everything here is plain JSON.
 
-export type ApprovalMode = "ask" | "full";
+import type { AgentProfile, ProviderInfo } from "./workforce";
+
+export type ApprovalMode = "ask" | "controlled" | "full";
 
 export interface BotTools {
   /** Tavily search, extract and crawl. */
@@ -32,6 +34,7 @@ export interface Bot {
   approval: ApprovalMode;
   pinned: boolean;
   createdAt: string;
+  workforce?: AgentProfile;
 }
 
 export type BotInput = Omit<Bot, "id" | "createdAt" | "handle" | "connections"> & { handle?: string; connections?: string[] };
@@ -126,6 +129,7 @@ export interface ModelOption {
 
 export interface AppStatus {
   mock: boolean;
+  chatProviders?: ProviderInfo[];
   keys: { nebius: boolean; tavily: boolean; jev: boolean; browserbase: boolean; composio: boolean };
   dataDir: string;
 }

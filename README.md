@@ -16,7 +16,7 @@ Built with [Mastra](https://mastra.ai) and [Nebius Token Factory](https://tokenf
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](./LICENSE)
 [![Built by Studio1 team](https://img.shields.io/badge/built%20by-Studio1%20team-ff6b1a)](https://studio1hq.com)
 
-Run OpenCrewBot on your own machine. Bring a Nebius Token Factory key for the models, and optionally Tavily, Browserbase and Jev keys for search, browsing and room routing. With no keys at all, it runs in mock mode so you can try the whole interface first.
+Run OpenCrewBot on your own machine. Configure Ollama for keyless live replies, a hosted OpenAI-compatible endpoint, or Nebius Token Factory. With no model configured, it runs in mock mode so you can try the interface.
 
 </div>
 
@@ -35,6 +35,8 @@ Run OpenCrewBot on your own machine. Bring a Nebius Token Factory key for the mo
 _Ask, search, answer, remember. Scout searches the web with Tavily, answers with its sources, and saves a decision to its own `MEMORY.md`. Staged example content; the interface is real._
 
 ## Overview
+
+This checkout adds an **OpenCrewBot 2.0 workforce** to the original chat app. Open **Workforce** to run business briefs, review task plans and approvals, manage scoped memory and skills, or schedule recurring work. See the [workforce setup and architecture](docs/WORKFORCE.md), [upstream audit](docs/WORKFORCE-AUDIT.md), and [MeetUniversity demo guide](docs/demos/README.md).
 
 OpenCrewBot treats AI as a messaging app. Every contact in the sidebar is a bot with its own persona, its own open-source model, its own tools and its own memory. Talk to one bot directly, or put several in a room and let them split the work.
 
@@ -123,7 +125,7 @@ OpenCrewBot doesn't build its own agent loop. Each bot gets a Mastra [`AgentCont
 
 ![Diagram](/public/image.png)
 
-All keys stay on the server. Without a Nebius key, bots run on a scripted mock model that streams replies and calls the real tools, so every part of the interface can be tried before you connect anything.
+All keys stay on the server. Direct conversations and rooms use the configured model provider. With no model configured, chat uses the scripted mock model. Live chat can search the public web through Exa when Tavily is unavailable, subject to its tool permission settings.
 
 ## Get started
 
@@ -143,7 +145,7 @@ Add your keys to `.env`, then restart `pnpm dev`. Every key is optional:
 
 | Variable | What it turns on |
 | --- | --- |
-| `NEBIUS_API_KEY` | Real models from [Nebius Token Factory](https://tokenfactory.nebius.com). Without it, bots use the mock model. |
+| `NEBIUS_API_KEY` | Hosted models from [Nebius Token Factory](https://tokenfactory.nebius.com). Ollama and OpenAI-compatible endpoints are configured separately. |
 | `TAVILY_API_KEY` | Web search, page reading and site crawls. |
 | `BROWSERBASE_API_KEY` | Cloud browsers for bots with the Browser tool. |
 | `BROWSERBASE_PROJECT_ID` | Optional. Inferred from the key when empty. |

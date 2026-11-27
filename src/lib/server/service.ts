@@ -12,6 +12,8 @@ import { deleteWorkspace, writeMemory } from "./memory-files";
 import { forgetConversation, resetBot, runTurn, runningBots, stopConversation } from "./runtime";
 import { messagePreview } from "@/lib/shared/preview";
 import { roomConversationId, runRoom } from "./rooms";
+import { newProfile, profileSchema, roster } from "./workforce-profiles";
+import { startWorkforce } from "./workforce-engine";
 
 export { InputError };
 
@@ -23,8 +25,49 @@ export function boot(): Promise<void> {
   g.__opencrewbotBoot ??= (async () => {
     await sweepInterrupted();
     await seed();
+    await seedWorkforce();
+    await startWorkforce();
   })();
   return g.__opencrewbotBoot;
+}
+
+async function seedWorkforce() {
+  if (await store.getSetting("workforce.seeded")) return;
+  const existing = await store.listBots();
+  const agents: Bot[] = [];
+  for (const entry of roster) {
+    const bot = existing.find((item) => item.handle === entry.name.toLowerCase());
+    const workforce = newProfile(entry);
+    if (bot) {
+      const updated = { ...bot, workforce: bot.workforce ?? workforce };
+      await store.saveBot(updated);
+      agents.push(updated);
+    } else {
+      agents.push(await createBot({
+        name: entry.name, title: entry.title, description: entry.title + " for the workforce.",
+        instructions: "Act as a " + entry.title + ". Share evidence and make assumptions explicit.",
+        emoji: "✦", color: "#375ab5", model: DEFAULT_MODEL, pinned: false, approval: "controlled",
+        tools: { webSearch: entry.tools.includes("web"), memory: true, codeMode: false, browser: false, askUser: true },
+        workforce,
+      }));
+    }
+  }
+  const rooms = await store.listRooms();
+  const groups = [
+    { name: "Market Intelligence", members: ["Atlas", "Prism", "Canvas", "Beacon", "Quill"] },
+    { name: "Campaigns", members: ["Atlas", "Canvas", "Prism", "Quill", "Beacon"] },
+    { name: "Business Analysis", members: ["Atlas", "Ledger", "Beacon", "Quill"] },
+    { name: "Development", members: ["Atlas", "Patch", "Beacon", "Quill"] },
+  ];
+  for (const group of groups) {
+    if (rooms.some((room) => room.name === group.name)) continue;
+    await createRoom({
+      name: group.name, topic: "MeetUniversity", emoji: "◈",
+      memberIds: agents.filter((agent) => group.members.includes(agent.name)).map((agent) => agent.id),
+      leadId: agents[0].id, responder: "auto", pinned: false,
+    });
+  }
+  await store.setSetting("workforce.seeded", true);
 }
 
 /** A turn that was streaming when the server stopped can't resume. Say so. */
@@ -115,6 +158,8 @@ function validateBot(input: Partial<BotInput>) {
   if (input.name !== undefined && !input.name.trim()) throw new InputError("A bot needs a name.");
   if (input.name && input.name.length > 40) throw new InputError("Keep the name under 40 characters.");
   if (input.instructions && input.instructions.length > 8000) throw new InputError("Instructions are limited to 8,000 characters.");
+  if (input.approval !== undefined && !["ask", "controlled", "full"].includes(input.approval)) throw new InputError("Unknown permission mode.");
+  if (input.workforce && !profileSchema.safeParse(input.workforce).success) throw new InputError("Invalid workforce agent configuration.");
 }
 
 export async function createBot(input: BotInput): Promise<Bot> {
